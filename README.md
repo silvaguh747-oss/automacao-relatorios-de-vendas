@@ -3,13 +3,13 @@
 ![testes](https://github.com/silvaguh747-oss/automacao-relatorios-de-vendas/actions/workflows/testes.yml/badge.svg)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 
-Automação em Python que **lê planilhas de vendas (CSV e Excel), valida os dados, consolida tudo e gera um relatório pronto** em Excel (com gráficos) e em HTML. Opcionalmente, envia o relatório por e-mail. Pode rodar sozinha todo mês por agendamento.
+Script em Python que junta as planilhas de vendas de uma pasta (CSV e Excel), confere os dados e gera um relatório em Excel, com gráficos, e em HTML. Também pode mandar o relatório por e-mail e dá para agendar para rodar todo mês.
 
 ![Relatório HTML gerado automaticamente](docs/relatorio-html.png)
 
 ## Problema
 
-Em muitas empresas, alguém passa horas todo mês juntando planilhas de vendas, corrigindo linhas com erro, montando tabelas dinâmicas e mandando o resultado por e-mail. É um processo manual, repetitivo e sujeito a erro, ou seja, um bom candidato para automação.
+Juntar planilha de vendas todo mês, caçar linha com erro e montar o resumo à mão toma tempo e é fácil errar. A ideia aqui foi deixar o script fazer isso.
 
 ## O que a automação faz
 
@@ -19,7 +19,7 @@ Em muitas empresas, alguém passa horas todo mês juntando planilhas de vendas, 
 | **Validação** | Aceita datas `2026-11-05` ou `05/11/2026` e valores `1.234,56`, `R$ 10,00` ou `99.90`. Linhas com data inválida, campo vazio ou quantidade errada são **ignoradas e registradas**, sem derrubar o processo |
 | **Consolidação** | Faturamento, pedidos, itens, ticket médio, totais por mês, ranking de produtos e de vendedores |
 | **Relatório Excel** | Abas `Resumo`, `Por mês`, `Por produto`, `Por vendedor` e `Linhas ignoradas`, com formatação de moeda e gráficos |
-| **Relatório HTML** | Página com indicadores, gráfico e tabelas, pronta para abrir no navegador ou anexar |
+| **Relatório HTML** | Página com os indicadores, um gráfico e as tabelas. Abre em qualquer navegador |
 | **E-mail (opcional)** | Envia os dois arquivos via SMTP. As credenciais ficam em variáveis de ambiente, nunca no código |
 | **Log** | Cada etapa e cada linha ignorada aparecem no log com data e hora |
 
@@ -78,8 +78,8 @@ No Gmail, use uma **senha de app**, não a senha normal da conta.
 ## Qualidade
 
 - **18 testes automatizados** (`pytest`): conversão de formatos, linhas inválidas, leitura de CSV e Excel, cálculos, montagem do e-mail e o fluxo completo de ponta a ponta.
-- **GitHub Actions**: a cada push roda lint (`ruff`), checagem de formatação e testes no **Linux e Windows**, com Python 3.10 e 3.13. Também gera o relatório de exemplo e o publica como artefato do workflow.
-- Valores monetários com `Decimal`, sem erros de arredondamento de `float`.
+- **GitHub Actions**: a cada push roda lint (`ruff`), checagem de formatação e testes no **Linux e Windows**, com Python 3.10 e 3.13. Também gera o relatório de exemplo e deixa ele disponível para download como artefato do workflow.
+- Usei `Decimal` nos valores em dinheiro para não ter erro de arredondamento de `float`.
 
 ```bash
 pip install -e ".[dev]"
@@ -103,7 +103,7 @@ tests/                    # testes automatizados
 
 ## Sobre este projeto
 
-Projeto de portfólio de **automação de processos com Python**, construído com ajuda de IA. Os dados de exemplo são fictícios.
+Projeto de portfólio, feito com auxílio de IA. As planilhas de exemplo saem do `exemplos/gerar_dados.py` e os dados são inventados.
 
 ## Próximas melhorias
 
