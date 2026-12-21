@@ -13,22 +13,24 @@ from openpyxl.utils import get_column_letter
 
 from .analise import Resumo, moeda
 
-AZUL = "1F4E79"
+AZUL = "112639"
+PETROLEO = "00798C"
 FORMATO_MOEDA = '"R$" #,##0.00'
 
 
 def _cabecalho(aba, titulos: list[str]) -> None:
     aba.append(titulos)
+    aba.row_dimensions[aba.max_row].height = 22
     for celula in aba[aba.max_row]:
         celula.font = Font(bold=True, color="FFFFFF")
         celula.fill = PatternFill("solid", fgColor=AZUL)
-        celula.alignment = Alignment(horizontal="center")
+        celula.alignment = Alignment(horizontal="center", vertical="center")
 
 
 def _larguras(aba) -> None:
     for coluna in aba.columns:
         maior = max(len(str(c.value or "")) for c in coluna)
-        aba.column_dimensions[get_column_letter(coluna[0].column)].width = max(12, maior + 4)
+        aba.column_dimensions[get_column_letter(coluna[0].column)].width = max(20, maior + 4)
 
 
 def gerar_excel(resumo: Resumo, erros: list[str], destino: Path) -> Path:
@@ -62,6 +64,8 @@ def gerar_excel(resumo: Resumo, erros: list[str], destino: Path) -> Path:
     grafico = LineChart()
     grafico.title = "Faturamento por mês"
     grafico.add_data(Reference(mes, min_col=2, min_row=1, max_row=mes.max_row), titles_from_data=True)
+    grafico.legend = None
+    grafico.series[0].graphicalProperties.line.solidFill = PETROLEO
     grafico.set_categories(Reference(mes, min_col=1, min_row=2, max_row=mes.max_row))
     grafico.height, grafico.width = 8, 16
     mes.add_chart(grafico, "D2")
@@ -78,6 +82,7 @@ def gerar_excel(resumo: Resumo, erros: list[str], destino: Path) -> Path:
         barras.title = f"Faturamento {titulo.lower()}"
         barras.legend = None
         barras.add_data(Reference(a, min_col=3, min_row=1, max_row=a.max_row), titles_from_data=True)
+        barras.series[0].graphicalProperties.solidFill = PETROLEO
         barras.set_categories(Reference(a, min_col=1, min_row=2, max_row=a.max_row))
         barras.height, barras.width = 8, 16
         a.add_chart(barras, "E2")
@@ -94,48 +99,122 @@ def gerar_excel(resumo: Resumo, erros: list[str], destino: Path) -> Path:
     return destino
 
 
+ESTILO = """
+* { box-sizing:border-box }
+body { margin:0; background:#edf2f6; color:#112639; font:15px/1.5 Inter, "Segoe UI", sans-serif; font-variant-numeric:tabular-nums }
+main { max-width:994px; margin:24px auto; background:white }
+header, article { padding:24px 36px }
+header { background:#112639; color:white; border-top:4px solid #26d3e9 }
+.titulo, footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.titulo span { color:#a5dbe6 }
+h1, h2, dl, dd, ul { margin:0 }
+h1 { font-size:26px; letter-spacing:-.7px }
+h2 { font-size:18px; margin-bottom:12px; letter-spacing:-.4px }
+dl { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:16px; margin-top:18px; padding-top:18px; border-top:1px solid #314b60 }
+dt { font-size:14px; color:#c9d7e1 }
+dd { font-size:24px; font-weight:650; letter-spacing:-.5px; overflow-wrap:anywhere }
+dl div:first-child dd { color:#57e6f8 }
+.mes { display:grid; grid-template-columns:76px 1fr 134px; gap:14px; align-items:center; margin-top:8px }
+.mes b { text-align:right }
+.trilho { background:#ecf2f5 }
+.trilho i { display:block; height:13px; background:#00798c }
+.tabelas { display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:28px }
+table { border-collapse:collapse; width:100%; font-size:14px }
+th, td { border-bottom:1px solid #dbe4eb; padding:7px 4px; text-align:right; overflow-wrap:anywhere }
+th { font-weight:550; color:#466377; background:#eff5f7 }
+th:first-child, td:first-child { text-align:left; padding-left:9px }
+th:last-child, td:last-child { padding-right:9px }
+aside { margin-top:24px; padding:12px 16px; border-left:3px solid #ce8217; color:#714208; background:#fff7e9; font-size:14px; overflow-wrap:anywhere }
+ul { list-style:none; padding:4px 0 0 }
+footer { border-top:1px solid #dbe4eb; padding:14px 36px; font-size:13px; color:#50677a }
+@media (max-width:800px) {
+  main { margin:0 }
+  header, article, footer { padding:20px }
+  dl { grid-template-columns:1.35fr 1fr }
+  dd { font-size:clamp(16px,4.6vw,24px) }
+  .tabelas { grid-template-columns:1fr; gap:24px }
+}
+@media (max-width:480px) {
+  .mes { grid-template-columns:auto 1fr; gap:4px; margin-top:12px }
+  .trilho { grid-column:1/-1; grid-row:2 }
+  .trilho i { height:8px }
+  table { font-size:13px }
+  th:first-child, td:first-child { padding-left:3px }
+  th:last-child, td:last-child { padding-right:3px }
+}
+@media print {
+  main { margin:0 }
+  header, .trilho { print-color-adjust:exact }
+  tr, aside { break-inside:avoid }
+}
+"""
+
+
+def _tabela(titulo, coluna, dados):
+    linhas = "".join(
+        f"<tr><td>{html.escape(nome)}</td><td>{quantidade}</td><td>{moeda(total)}</td></tr>" for nome, quantidade, total in dados
+    )
+    return f"""<section>
+<h2>{titulo}</h2>
+<table>
+  <thead><tr><th>{coluna}</th><th>Itens</th><th>Faturamento</th></tr></thead>
+  <tbody>{linhas}</tbody>
+</table>
+</section>"""
+
+
+def _pendencias(erros: list[str]) -> str:
+    if not erros:
+        return ""
+    titulo = "1 linha ficou fora dos totais" if len(erros) == 1 else f"{len(erros)} linhas ficaram fora dos totais"
+    exemplos = "".join(f"<li>{html.escape(erro)}</li>" for erro in erros[:3])
+    return f"<aside><strong>{titulo}</strong> · Veja a aba “Linhas ignoradas” no Excel.<ul>{exemplos}</ul></aside>"
+
+
 def gerar_html(resumo: Resumo, erros: list[str], destino: Path) -> Path:
-    def tabela(titulo, colunas, linhas):
-        cab = "".join(f"<th>{html.escape(c)}</th>" for c in colunas)
-        corpo = "".join("<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in linha) + "</tr>" for linha in linhas)
-        return f"<section><h2>{titulo}</h2><table><thead><tr>{cab}</tr></thead><tbody>{corpo}</tbody></table></section>"
-
-    maior_mes = max(t for _, t in resumo.por_mes)
-    barras = "".join(
-        f'<div class="bar"><span>{m}</span><i style="width:{float(t / maior_mes) * 100:.1f}%"></i><b>{moeda(t)}</b></div>'
-        for m, t in resumo.por_mes
-    )
-    cards = "".join(
-        f'<div class="card"><small>{n}</small><strong>{v}</strong></div>'
-        for n, v in (
-            ("Faturamento", moeda(resumo.faturamento)),
-            ("Pedidos", resumo.pedidos),
-            ("Itens vendidos", resumo.itens),
-            ("Ticket médio", moeda(resumo.ticket_medio)),
+    meses = ("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
+    maior_mes = max(total for _, total in resumo.por_mes)
+    barras = []
+    for mes, total in resumo.por_mes:
+        ano, numero = mes.split("-")
+        largura = total * 100 / maior_mes if maior_mes else 0
+        barras.append(
+            f'<div class="mes"><span>{meses[int(numero) - 1]}/{ano}</span>'
+            f'<span class="trilho"><i style="width:{largura:.1f}%"></i></span><b>{moeda(total)}</b></div>'
         )
-    )
-    aviso = (
-        f'<p class="aviso">{len(erros)} linha(s) com problema foram ignoradas. Veja a aba "Linhas ignoradas" no Excel.</p>' if erros else ""
-    )
 
+    produtos = "Produtos" if len(resumo.por_produto) <= 10 else "10 produtos de maior faturamento"
     pagina = f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de vendas</title>
-<style>
-body{{font-family:Inter,Segoe UI,Arial,sans-serif;background:#f4f6f9;color:#1b2430;margin:0;padding:32px}}
-main{{max-width:900px;margin:auto}} h1{{margin:0;color:#{AZUL}}} .sub{{color:#5b6675;margin:4px 0 24px}}
-.cards{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}}
-.card{{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px #0001}} .card small{{color:#5b6675}} .card strong{{display:block;font-size:22px;margin-top:6px}}
-section{{background:#fff;border-radius:12px;padding:16px 20px;margin-bottom:16px;box-shadow:0 1px 3px #0001}} h2{{font-size:16px;margin:0 0 12px}}
-table{{width:100%;border-collapse:collapse;font-size:14px}} th{{text-align:left;background:#{AZUL};color:#fff;padding:8px}} td{{padding:7px 8px;border-bottom:1px solid #e6e9ee}}
-.bar{{display:grid;grid-template-columns:80px 1fr 130px;align-items:center;gap:10px;font-size:14px;margin:6px 0}} .bar i{{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#22d3ee,#3b82f6)}} .bar b{{text-align:right;font-weight:600}}
-.aviso{{background:#fff7e0;border:1px solid #f0d58a;border-radius:8px;padding:10px 14px;font-size:14px}}
-</style></head><body><main>
-<h1>Relatório de vendas</h1><p class="sub">Período: {resumo.periodo[0]} a {resumo.periodo[1]} · gerado automaticamente em {datetime.now():%d/%m/%Y %H:%M}</p>
-<div class="cards">{cards}</div>{aviso}
-<section><h2>Faturamento por mês</h2>{barras}</section>
-{tabela("Top produtos", ["Produto", "Qtd.", "Faturamento"], [(p, q, moeda(t)) for p, q, t in resumo.por_produto[:10]])}
-{tabela("Vendedores", ["Vendedor", "Qtd.", "Faturamento"], [(p, q, moeda(t)) for p, q, t in resumo.por_vendedor])}
-</main></body></html>"""
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de vendas</title>
+<style>{ESTILO}</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="titulo"><h1>Relatório de vendas</h1><span>{resumo.periodo[0]} a {resumo.periodo[1]}</span></div>
+  <dl>
+    <div><dt>Faturamento</dt><dd>{moeda(resumo.faturamento)}</dd></div>
+    <div><dt>Pedidos</dt><dd>{resumo.pedidos}</dd></div>
+    <div><dt>Itens vendidos</dt><dd>{resumo.itens}</dd></div>
+    <div><dt>Ticket médio</dt><dd>{moeda(resumo.ticket_medio)}</dd></div>
+  </dl>
+</header>
+<article>
+  <section><h2>Faturamento por mês</h2>{"".join(barras)}</section>
+  <div class="tabelas">
+    {_tabela(produtos, "Produto", resumo.por_produto[:10])}
+    {_tabela("Vendedores", "Vendedor", resumo.por_vendedor)}
+  </div>
+  {_pendencias(erros)}
+</article>
+<footer><span>Automação de Gustavo Bortolotti</span><span>Gerado em {datetime.now():%d/%m/%Y às %H:%M}</span></footer>
+</main>
+</body>
+</html>"""
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(pagina, encoding="utf-8")
     return destino

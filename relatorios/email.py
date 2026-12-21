@@ -25,11 +25,11 @@ def montar_mensagem(resumo: Resumo, anexos: list[Path], para: list[str], remeten
     msg["To"] = ", ".join(para)
     msg.set_content(
         "Olá,\n\n"
-        "Segue o relatório de vendas gerado automaticamente.\n\n"
+        "Em anexo, o resumo das vendas em HTML e a planilha para conferência.\n\n"
         f"Faturamento: {moeda(resumo.faturamento)}\n"
         f"Pedidos: {resumo.pedidos}\n"
         f"Ticket médio: {moeda(resumo.ticket_medio)}\n"
-        f"Produto mais vendido: {resumo.por_produto[0][0]}\n"
+        f"Produto com maior faturamento: {resumo.por_produto[0][0]}\n"
     )
     for anexo in anexos:
         tipo = ("text", "html") if anexo.suffix == ".html" else ("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet")

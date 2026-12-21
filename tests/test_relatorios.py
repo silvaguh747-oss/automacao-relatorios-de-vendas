@@ -95,7 +95,10 @@ def test_fluxo_completo(tmp_path):
     excel = next((tmp_path / "saida").glob("*.xlsx"))
     wb = load_workbook(excel)
     assert {"Resumo", "Por mês", "Por produto", "Por vendedor", "Linhas ignoradas"} <= set(wb.sheetnames)
-    assert next((tmp_path / "saida").glob("*.html")).read_text(encoding="utf-8").count("R$ 159,80") >= 1
+    pagina = next((tmp_path / "saida").glob("*.html")).read_text(encoding="utf-8")
+    assert "R$ 159,80" in pagina
+    assert "1 linha ficou fora dos totais" in pagina
+    assert "v.csv, linha 3" in pagina
 
 
 def test_email_sem_configuracao_retorna_erro(tmp_path, monkeypatch):

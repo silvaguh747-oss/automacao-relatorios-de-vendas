@@ -1,113 +1,80 @@
-# Automação de relatórios de vendas
+# Relatórios de vendas em Python
 
-![testes](https://github.com/silvaguh747-oss/automacao-relatorios-de-vendas/actions/workflows/testes.yml/badge.svg)
-![python](https://img.shields.io/badge/python-3.10%2B-3776AB)
+[![Testes](https://github.com/silvaguh747-oss/automacao-relatorios-de-vendas/actions/workflows/testes.yml/badge.svg)](https://github.com/silvaguh747-oss/automacao-relatorios-de-vendas/actions/workflows/testes.yml)
 
-Script em Python que junta as planilhas de vendas de uma pasta (CSV e Excel), confere os dados e gera um relatório em Excel, com gráficos, e em HTML. Também pode mandar o relatório por e-mail e dá para agendar para rodar todo mês.
+Coloquei uma venda no dia **31 de novembro** de propósito. Também deixei uma venda de teclado sem quantidade. Quando junto as três planilhas, quero saber quanto deu o total e quais linhas preciso corrigir pra fechar a conta.
 
-![Relatório HTML gerado automaticamente](docs/relatorio-html.png)
+O script lê CSV e Excel e gera dois arquivos. No HTML dá pra conferir o resultado pelo celular. No Excel ficam os gráficos, os totais por mês, produto e vendedor e, quando tem erro, a aba **Linhas ignoradas**.
 
-## Problema
+![Relatório com as vendas de setembro a novembro e as duas linhas que precisam de correção](docs/relatorio-html.png)
 
-Juntar planilha de vendas todo mês, caçar linha com erro e montar o resumo à mão toma tempo e é fácil errar. A ideia aqui foi deixar o script fazer isso.
+## Rodando o exemplo
 
-## O que a automação faz
-
-| Etapa | Detalhe |
-|---|---|
-| **Leitura** | Junta todos os `.csv` e `.xlsx` de uma pasta. Detecta separador `,` ou `;` e cabeçalhos em maiúsculas ou minúsculas |
-| **Validação** | Aceita datas `2026-11-05` ou `05/11/2026` e valores `1.234,56`, `R$ 10,00` ou `99.90`. Linhas com data inválida, campo vazio ou quantidade errada são **ignoradas e registradas**, sem derrubar o processo |
-| **Consolidação** | Faturamento, pedidos, itens, ticket médio, totais por mês, ranking de produtos e de vendedores |
-| **Relatório Excel** | Abas `Resumo`, `Por mês`, `Por produto`, `Por vendedor` e `Linhas ignoradas`, com formatação de moeda e gráficos |
-| **Relatório HTML** | Página com os indicadores, um gráfico e as tabelas. Abre em qualquer navegador |
-| **E-mail (opcional)** | Envia os dois arquivos via SMTP. As credenciais ficam em variáveis de ambiente, nunca no código |
-| **Log** | Cada etapa e cada linha ignorada aparecem no log com data e hora |
-
-## Como executar
+Com Python 3.10 ou mais recente, abra o terminal na pasta deste projeto. Para usar um ambiente virtual, rode `python -m venv .venv` e ative com `.\.venv\Scripts\Activate.ps1` no PowerShell ou `source .venv/bin/activate` no Linux e no macOS.
 
 ```bash
-git clone https://github.com/silvaguh747-oss/automacao-relatorios-de-vendas
-cd automacao-relatorios-de-vendas
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e .
-
-python exemplos/gerar_dados.py                       # cria planilhas fictícias de exemplo
-python -m relatorios exemplos/vendas --saida saida   # gera o relatório
+python -m pip install -e .
+python exemplos/gerar_dados.py
+python -m relatorios exemplos/vendas --saida saida
 ```
 
-Saída:
+O primeiro script cria dois CSV e um Excel com vendas fictícias de equipamentos de informática. O segundo grava os relatórios na pasta `saida`. Rodar de novo no mesmo dia substitui os relatórios desse dia.
 
+Pra conferir se deu certo, abra o HTML. São **120 pedidos**, **347 itens** e **R$ 343.679,10** de faturamento. As linhas 42 e 43 de `vendas-2026-11.xlsx` ficaram de fora. Se você trocar a data para 30 de novembro e preencher a quantidade do teclado com 1, rode só o último comando. O total passa pra **R$ 343.908,90** em 122 pedidos.
+
+## Como cheguei nesses números
+
+- Cada linha válida conta como um pedido. Os arquivos não têm um código de pedido, então se a mesma venda aparecer duas vezes, o script vai somar as duas.
+- Multiplico a quantidade pelo preço unitário, somo as vendas e divido pelo número de pedidos pra calcular o ticket médio. Usei `Decimal` pra fazer as contas em reais.
+- Ordenei os produtos pelo faturamento. Dá pra ver a diferença no exemplo. Monitor e teclado empataram em quantidade, com 72 de cada, mas os 62 notebooks renderam mais que os dois juntos.
+
+## Usando outras planilhas
+
+Aponte o comando para a pasta dos arquivos e mantenha a saída em outra pasta.
+
+```bash
+python -m relatorios "C:\dados\vendas" --saida "C:\dados\relatorios"
 ```
-2026-12-21 13:14:17 INFO    Lendo vendas-2026-09.csv
-2026-12-21 13:14:17 INFO    Lendo vendas-2026-10.csv
-2026-12-21 13:14:17 INFO    Lendo vendas-2026-11.xlsx
-2026-12-21 13:14:17 WARNING Linha ignorada: vendas-2026-11.xlsx, linha 42: data inválida: '2026-11-31'
-2026-12-21 13:14:17 WARNING Linha ignorada: vendas-2026-11.xlsx, linha 43: campos vazios: quantidade
-2026-12-21 13:14:17 INFO    Vendas válidas: 120 | linhas ignoradas: 2
-2026-12-21 13:14:17 INFO    Faturamento: R$ 343.679,10 | ticket médio: R$ 2.863,99
-2026-12-21 13:14:17 INFO    Relatórios: saida/relatorio-vendas-2026-12-21.xlsx e saida/relatorio-vendas-2026-12-21.html
-```
 
-### Formato das planilhas
-
-Colunas obrigatórias (a ordem não importa):
+O script lê os arquivos `.csv` em UTF-8 com vírgula ou ponto e vírgula e a aba ativa de cada `.xlsx`. A primeira linha precisa ter estes cinco campos, em qualquer ordem.
 
 | data | vendedor | produto | quantidade | valor_unitario |
-|---|---|---|---|---|
-| 2026-11-05 | Ana | Mouse | 2 | 79,90 |
+|---|---|---|---:|---:|
+| 05/11/2026 | Ana | Mouse | 2 | 79,90 |
 
-### Enviando por e-mail
+Também aceita datas como `2026-11-05` e valores como `1.234,56`, `R$ 10,00` e `99.90`. A quantidade precisa ser inteira e maior que zero. Se nenhuma venda for válida, o programa avisa no terminal e encerra sem gerar o relatório.
 
-```bash
-export SMTP_HOST=smtp.gmail.com SMTP_USUARIO=seu@email.com SMTP_SENHA=senha_de_app
-python -m relatorios exemplos/vendas --email gestor@empresa.com financeiro@empresa.com
-```
+## Envio e agendamento
 
-No Gmail, use uma **senha de app**, não a senha normal da conta.
-
-### Agendando
-
-**Linux (cron)**, todo dia 1º às 8h:
-
-```
-0 8 1 * * cd /caminho/automacao-relatorios-de-vendas && .venv/bin/python -m relatorios /dados/vendas --email gestor@empresa.com
-```
-
-**Windows:** Agendador de Tarefas → Mensalmente → programa `C:\caminho\.venv\Scripts\python.exe`, argumentos `-m relatorios C:\dados\vendas`.
-
-## Qualidade
-
-- **18 testes automatizados** (`pytest`): conversão de formatos, linhas inválidas, leitura de CSV e Excel, cálculos, montagem do e-mail e o fluxo completo de ponta a ponta.
-- **GitHub Actions**: a cada push roda lint (`ruff`), checagem de formatação e testes no **Linux e Windows**, com Python 3.10 e 3.13. Também gera o relatório de exemplo e deixa ele disponível para download como artefato do workflow.
-- Usei `Decimal` nos valores em dinheiro para não ter erro de arredondamento de `float`.
+Para enviar o Excel e o HTML juntos, configure `SMTP_HOST`, `SMTP_USUARIO` e `SMTP_SENHA` nas variáveis de ambiente. A porta padrão é 587. Dá pra trocar com `SMTP_PORT` e definir o remetente com `EMAIL_REMETENTE`.
 
 ```bash
-pip install -e ".[dev]"
-pytest -v
-ruff check . && ruff format --check .
+python -m relatorios exemplos/vendas --saida saida --email gestor@example.com
 ```
 
-## Estrutura
+No Agendador de Tarefas do Windows, escolha a frequência mensal, indique o caminho completo de `.venv\Scripts\python.exe` como programa e use `-m relatorios "C:\dados\vendas" --saida "C:\dados\relatorios"` nos argumentos.
 
-```
-relatorios/
-  leitura.py   # leitura e validação de CSV/XLSX
-  analise.py   # consolidação e indicadores
-  saida.py     # relatório Excel (com gráficos) e HTML
-  email.py     # envio por SMTP
-  cli.py       # linha de comando
-exemplos/gerar_dados.py   # gera dados fictícios
-tests/                    # testes automatizados
-.github/workflows/        # CI
+No Linux, esta entrada no `cron` roda no primeiro dia de cada mês às 8h.
+
+```cron
+0 8 1 * * /caminho/do/projeto/.venv/bin/python -m relatorios /dados/vendas --saida /dados/relatorios
 ```
 
-## Sobre este projeto
+O agendamento define quando o script roda. Ele sempre soma todos os arquivos da pasta, inclusive os de meses anteriores.
 
-Projeto de portfólio, feito com auxílio de IA. As planilhas de exemplo saem do `exemplos/gerar_dados.py` e os dados são inventados.
+## Código e testes
 
-## Próximas melhorias
+Separei a leitura das planilhas em [leitura.py](relatorios/leitura.py), as contas em [analise.py](relatorios/analise.py) e a montagem dos relatórios em [saida.py](relatorios/saida.py). Assim dá pra testar o cálculo do ticket médio sem precisar abrir uma planilha.
 
-- [ ] Comparar com o mês anterior (crescimento em %)
-- [ ] Ler as planilhas direto de uma pasta do Google Drive ou OneDrive
-- [ ] Gerar também um PDF
-- [ ] Imagem Docker para rodar em servidor
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+ruff check .
+ruff format --check .
+```
+
+O [fluxo do GitHub Actions](.github/workflows/testes.yml) roda no Linux e no Windows e gera os relatórios de exemplo.
+
+Fiz este projeto para o meu portfólio, com auxílio de IA. As vendas de exemplo são inventadas.
+
+Gustavo Bortolotti · [Portfólio](https://silvaguh747-oss.github.io)
