@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+saida/
+exemplos/vendas/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
